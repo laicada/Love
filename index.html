@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Love Heart</title>
+<style>
+  :root { --bg: #060208; box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); }
+  body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas { width: min(100vw, 100vh); height: min(100vw, 100vh); width: min(100vw, 100dvh); height: min(100vw, 100dvh); -webkit-tap-highlight-color: transparent; user-select: none; display: block; background: var(--bg); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  const SC = 21, OY = 20, DURATION = 10, TICK = 16, ANIM = 42, LIFT = 34, GAP = 7;
+  const SIZES = [9, 10, 11, 12];
+  const FONT = 'Arial, "Segoe UI", "Noto Sans", sans-serif';
+  const BG = "#060208";
+  const W = 800;
+  const PX = 4 / 3;
+  const FS = Math.max(1, Math.min(2.2, 0.85 / (Math.min(window.innerWidth, window.innerHeight) / W)));
+
+  const cv = document.getElementById("c");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = W * dpr;
+  const ctx = cv.getContext("2d");
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  let seed = 11;
+  function rnd() {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  const uniform = (a, b) => a + (b - a) * rnd();
+  const choice = arr => arr[Math.floor(rnd() * arr.length)];
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  const PHRASES = [
+    "I love you", "Seni seviyorum", "Te amo", "Je t’aime",
+    "Ich liebe dich", "Ti amo", "Eu te amo", "Я тебя люблю",
+    "사랑해", "愛してる", "我爱你", "मैं तुमसे प्यार करता हूँ",
+    "Σ’ αγαπώ", "Ik hou van jou", "Jag älskar dig", "Kocham cię",
+    "ฉันรักเธอ", "Anh yêu em", "Aku cinta kamu", "Я тебе кохаю",
+    "أحبك", "אני אוהב אותך", "دوستت دارم", "میں تم سے پیار کرتا ہوں",
+    "Minä rakastan sinua", "Jeg elsker dig", "Jeg elsker deg", "Miluji tě",
+    "Szeretlek", "Te iubesc", "Обичам те", "Волим те",
+    "Volim te", "Nakupenda", "Mahal kita", "Amo te",
+    "Rwy’n dy garu di", "Tá grá agam duit", "Ég elska þig", "მიყვარხარ",
+    "Ես քեզ սիրում եմ", "Të dua", "Aš tave myliu", "Es tevi mīlu",
+    "Ma armastan sind", "Ľúbim ťa", "Ljubim te", "T’estimo",
+    "Aloha au iā ʻoe", "Aroha ana ahau ki a koe", "Mi amas vin", "Мен сені сүйемін",
+    "Seni sevaman", "Би чамд хайртай", "म तिमीलाई माया गर्छु", "আমি তোমাকে ভালোবাসি",
+    "நான் உன்னை காதலிக்கிறேன்", "Ek is lief vir jou", "Ngiyakuthanda", "Люблю тебя",
+    "Saya cinta padamu", "ខ្ញុំស្រលាញ់អ្នក", "ຂ້ອຍຮັກເຈົ້າ", "ချစ်တယ်",
+    "මම ඔයාට ආදරෙයි", "నేను నిన్ను ప్రేమిస్తున్నాను", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു",
+    "मी तुझ्यावर प्रेम करतो", "હું તને પ્રેમ કરું છું", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "अहं त्वां प्रेम करोमि",
+    "እወድሃለሁ", "Ina son ka", "Mo nífẹ̀ẹ́ rẹ", "Ahụrụ m gị n’anya",
+    "Waan ku jecelahay", "Tia anao aho", "Maite zaitut", "Quérote",
+    "Inħobbok", "Ech hunn dech gär", "Ik hâld fan dy", "Tha gaol agam ort",
+    "Karout a ran ac’h", "Ti tengu caru", "Те сакам", "Я цябе кахаю",
+    "Səni sevirəm", "Мен сени сүйөм", "Туро дўст медорам", "Men seni söýýärin",
+    "زه تا سره مینه کوم", "Ez te hez dikim", "Ou te alofa ia te oe", "Au domoni iko",
+    "Mwen renmen w", "Munayki", "Rohayhu", "Gihigugma tika",
+    "Aku tresno karo kowe", "Abdi bogoh ka anjeun", "איך האב דיך ליב",
+    "A luve ye", "mi olin e sina"
+  ];
+
+  const fontStr = (size) => "bold " + (size * PX * FS) + "px " + FONT;
+  function measure(text, size) { ctx.font = fontStr(size); return ctx.measureText(text).width; }
+
+  function heart(a) {
+    const x = 16 * Math.pow(Math.sin(a), 3);
+    const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+    return [x * SC, y * SC + OY];
+  }
+
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const mix = (a, b, k) => a.map((p, i) => p + (b[i] - p) * k);
+  const dim = (c, k) => c.map(v => v * k);
+  const hx = c => "rgb(" + c.map(v => Math.round(clamp(v) * 255)).join(",") + ")";
+
+  const POLY = [];
+  for (let i = 0; i < 720; i++) POLY.push(heart(2 * Math.PI * i / 720));
+  const EDGES = POLY.map((p, i) => [p, POLY[(i + 1) % POLY.length]]);
+  const YMAX = Math.max(...POLY.map(p => p[1]));
+  const YMIN = Math.min(...POLY.map(p => p[1]));
+  const CY = (YMAX + YMIN) / 2;
+
+  function spans(y) {
+    const xs = [];
+    for (const [[x1, y1], [x2, y2]] of EDGES) {
+      if ((y1 <= y && y < y2) || (y2 <= y && y < y1)) {
+        xs.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1));
+      }
+    }
+    xs.sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
+    return out;
+  }
+
+  function intersect(A, B) {
+    const out = [];
+    for (const a of A) for (const b of B) {
+      const lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1]);
+      if (hi - lo > 14) out.push([lo, hi]);
+    }
+    return out;
+  }
+
+  let pool = [];
+  function takeFit(cur, hi) {
+    if (!pool.length) pool = Array.from(new Set(PHRASES));
+    const idx = pool.map((_, i) => i);
+    shuffle(idx);
+    for (const i of idx) {
+      const text = pool[i];
+      let size = choice(SIZES);
+      let w = measure(text, size);
+      if (cur + w > hi) { size = SIZES[0]; w = measure(text, size); }
+      if (cur + w <= hi) { pool.splice(i, 1); return [text, size, w]; }
+    }
+    return null;
+  }
+
+  const mathDist = (x, y) => Math.hypot(x / (16 * SC), (y - CY) / (14.5 * SC));
+
+  function build() {
+    const rowH = Math.ceil(Math.max(...SIZES) * PX * FS * 1.2) + 4;
+    const half = rowH / 2;
+    const placed = [];
+
+    let y = YMAX - half;
+    while (y > YMIN + half) {
+      const row = intersect(spans(y + half), spans(y - half));
+      for (let [lo, hi] of row) {
+        lo += 4; hi -= 4;
+        let cur = lo + uniform(0, 8);
+        const line = [];
+        while (true) {
+          const fit = takeFit(cur, hi);
+          if (!fit) break;
+          const [text, size, w] = fit;
+          line.push([cur + w / 2, text, size, w]);
+          cur += w + GAP * FS;
+        }
+        if (!line.length) continue;
+        if (line.length > 1) {
+          const left = hi - (line[line.length - 1][0] + line[line.length - 1][3] / 2);
+          line.forEach((it, i) => { it[0] += left * i / (line.length - 1); });
+        } else {
+          line[0][0] = (lo + hi) / 2;
+        }
+        line.forEach(([x, text, size], i) => {
+          placed.push({ x, y, text, size, edge: i === 0 || i === line.length - 1 });
+        });
+      }
+      y -= rowH;
+    }
+
+    const wine = [0.58, 0.0, 0.09], crimson = [0.90, 0.05, 0.14], blood = [0.98, 0.10, 0.16];
+    for (const p of placed) {
+      const rad = Math.min(1, mathDist(p.x, p.y));
+      let base = mix(wine, crimson, 0.25 + 0.75 * rad);
+      base = mix(base, blood, uniform(0, 0.35) + (p.edge ? 0.3 : 0));
+      p.color = base.map(v => Math.min(1, v));
+      p.rad = rad;
+    }
+
+    const edges = placed.filter(p => p.edge);
+    const inner = placed.filter(p => !p.edge);
+    const TWO = 2 * Math.PI;
+    edges.sort((a, b) =>
+      (((Math.atan2(a.x, a.y - CY) % TWO) + TWO) % TWO) -
+      (((Math.atan2(b.x, b.y - CY) % TWO) + TWO) % TWO));
+    inner.forEach(p => { p.key = -p.rad + uniform(0, 0.08); });
+    inner.sort((a, b) => a.key - b.key);
+    return edges.concat(inner);
+  }
+
+  const FLASH = [1.0, 0.78, 0.78];
+  const BGC = [1, 3, 5].map(i => parseInt(BG.slice(i, i + 2), 16) / 255);
+
+  const ORDER = build();
+  const RATE = ORDER.length / (DURATION * 1000 / TICK);
+  let nextIdx = 0, acc = 0, spawning = true, finished = false;
+  const spawned = [];
+  const shimmer = new Map();
+
+  const ptr = { on: false, down: false, x: 0, y: 0 };
+  function setPtr(e) {
+    const r = cv.getBoundingClientRect();
+    ptr.x = (e.clientX - r.left) / r.width * W - W / 2;
+    ptr.y = (e.clientY - r.top) / r.height * W - W / 2;
+    ptr.on = true;
+  }
+  cv.style.touchAction = "none";
+  cv.addEventListener("pointermove", setPtr);
+  cv.addEventListener("pointerdown", e => { ptr.down = true; setPtr(e); });
+  cv.addEventListener("pointerup", e => { ptr.down = false; if (e.pointerType !== "mouse") ptr.on = false; });
+  cv.addEventListener("pointercancel", () => { ptr.down = false; ptr.on = false; });
+  cv.addEventListener("pointerleave", () => { ptr.down = false; ptr.on = false; });
+
+  function updateTouch() {
+    const R = (ptr.down ? 110 : 75) * FS;
+    const amp = (ptr.down ? 40 : 26) * FS;
+    for (const p of spawned) {
+      if (p.f < ANIM) continue;
+      let tx = 0, ty = 0, tg = 0;
+      if (ptr.on) {
+        const dx = p.x - ptr.x, dy = -p.y - ptr.y;
+        const d = Math.hypot(dx, dy);
+        if (d < R) {
+          const k = 1 - d / R, n = d || 1;
+          tx = dx / n * k * amp; ty = dy / n * k * amp; tg = k;
+        }
+      }
+      p.ox = (p.ox || 0) + (tx - (p.ox || 0)) * 0.16;
+      p.oy = (p.oy || 0) + (ty - (p.oy || 0)) * 0.16;
+      p.g = (p.g || 0) + (tg - (p.g || 0)) * 0.18;
+    }
+  }
+
+  const sparks = [];
+  let sparkAcc = 0;
+  const SPARK_COLORS = [[0.98, 0.10, 0.16], [1.0, 0.55, 0.60], [1.0, 0.78, 0.78]];
+  function updateSparks() {
+    sparkAcc += 0.3;
+    while (sparkAcc >= 1) {
+      sparkAcc -= 1;
+      if (sparks.length >= 70) continue;
+      const pt = POLY[Math.floor(rnd() * POLY.length)];
+      const bx = pt[0], by = -pt[1];
+      let nx = bx, ny = by + CY;
+      const n = Math.hypot(nx, ny) || 1;
+      nx /= n; ny /= n;
+      const off = uniform(4, 28);
+      sparks.push({
+        x: bx + nx * off, y: by + ny * off,
+        vx: nx * uniform(0.05, 0.25) + uniform(-0.08, 0.08),
+        vy: ny * uniform(0.05, 0.25) - uniform(0.05, 0.18),
+        r: uniform(0.7, 1.6), age: 0, life: Math.floor(uniform(100, 200)),
+        color: choice(SPARK_COLORS)
+      });
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx; s.y += s.vy;
+      if (++s.age >= s.life) sparks.splice(i, 1);
+    }
+  }
+
+  function state(p) {
+    const x = p.x, y = -p.y;
+    if (p.f >= ANIM) {
+      return { px: x, py: y, shadow: dim(p.color, 0.30), halo: dim(p.color, 0.20), main: p.color };
+    }
+    const u = clamp(p.f / ANIM);
+    const e = 1 - Math.pow(1 - u, 3);
+    const flash = 0.75 * Math.sin(Math.PI * clamp((u - 0.55) / 0.45));
+    return {
+      px: x + p.dx * (1 - e),
+      py: y - (1 - e) * LIFT,
+      shadow: mix(BGC, dim(p.color, 0.30), e),
+      halo: mix(BGC, dim(p.color, 0.20), e * e),
+      main: mix(mix(BGC, p.color, Math.pow(e, 1.5)), FLASH, flash)
+    };
+  }
+
+  function tick(now) {
+    updateSparks();
+    updateTouch();
+    if (spawning) {
+      acc += RATE;
+      while (acc >= 1 && nextIdx < ORDER.length) {
+        acc -= 1;
+        const p = ORDER[nextIdx++];
+        p.f = 0; p.dx = uniform(-10, 10);
+        spawned.push(p);
+      }
+      if (nextIdx >= ORDER.length) spawning = false;
+    }
+    let anyActive = false;
+    for (const p of spawned) {
+      if (p.f < ANIM) { p.f++; anyActive = true; }
+    }
+    if (!spawning && !anyActive) finished = true;
+  }
+
+  let lastShimmer = 0;
+  function draw(now) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, W);
+    ctx.translate(W / 2, W / 2);
+    for (const sp of sparks) {
+      ctx.globalAlpha = 0.25 * Math.sin(Math.PI * sp.age / sp.life);
+      ctx.fillStyle = hx(sp.color);
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const p of spawned) {
+      const s = state(p);
+      let main = s.main;
+      const until = shimmer.get(p);
+      if (until !== undefined) {
+        if (now < until) main = mix(p.color, FLASH, 0.6); else shimmer.delete(p);
+      }
+      const ox = p.ox || 0, oy = p.oy || 0, g = p.g || 0;
+      if (g > 0.01) main = mix(main, FLASH, 0.85 * g);
+      ctx.font = fontStr(p.size);
+      ctx.fillStyle = hx(s.shadow);
+      ctx.fillText(p.text, p.x + 2 + ox, -p.y + 3 + oy);
+      ctx.font = fontStr(p.size + 1);
+      ctx.fillStyle = hx(g > 0.01 ? mix(s.halo, p.color, g) : s.halo);
+      ctx.fillText(p.text, s.px + ox, s.py + oy);
+      ctx.font = fontStr(p.size);
+      ctx.fillStyle = hx(main);
+      ctx.fillText(p.text, s.px + ox, s.py + oy);
+    }
+  }
+
+  let last = 0, carry = 0;
+  function frame(now) {
+    if (!last) last = now;
+    carry += now - last; last = now;
+    if (carry > 250) carry = 250;
+    while (carry >= TICK) { tick(now); carry -= TICK; }
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
